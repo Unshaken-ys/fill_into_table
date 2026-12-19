@@ -9,9 +9,9 @@
         <a href="/student/mission_list" class="{{ 'active' if request.path == '/student/mission_list' }}">任务清单</a>
     </div>
     <div class="auth">
-        {% if session.get('admin') %}
-            <span>欢迎，{{ session.get('admin') }}</span>
-            <a href="/student/logout">退出登录</a>
+        {% if session.get('username') %}
+            <span>欢迎，{{ session.get('username') }}（{{ '管理员' if session.get('user_role') == 'admin' else '学生' }}）</span>
+            <a href="/user/center" class="{{ 'active' if request.path == '/user/center' }}">用户中心</a>
         {% else %}
             <a href="/student/login">登录</a>
             <a href="/student/register">注册</a>

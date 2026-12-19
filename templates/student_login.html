@@ -3,14 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <title>后台登录</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/form.css') }}">
+    <link rel="stylesheet" href="../static/css/base.css">
+    <link rel="stylesheet" href="../static/css/form.css">
+    <style>
+        .msg{
+            color: red;
+        }
+        .msg.success{
+            color: green;
+        }
+    </style>
 </head>
 <body>
     <div class="form-container">
         <h2>系统登录</h2>
         {% if message %}
-        <div class="msg">{{ message }}</div>
+        <div class="msg {{ 'success' if success else '' }}">{{ message }}</div>
         {% endif %}
 
         <form method="POST" action="/student/login">

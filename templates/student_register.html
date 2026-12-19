@@ -3,12 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <title>账号注册</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/form.css') }}">
+    <link rel="stylesheet" href="../static/css/base.css">
+    <link rel="stylesheet" href="../static/css/form.css">
+    <style>
+        .student-group{
+            display: none;
+        }
+    </style>
 </head>
 <body>
     <div class="form-container">
-        <h2>管理员注册</h2>
+        <h2>用户注册</h2>
         {% if message %}
         <div class="msg">{{ message }}</div>
         {% endif %}
@@ -21,11 +26,48 @@
             <div class="form-group">
                 <label>真实姓名</label>
                 <input type="text" name="real_name" placeholder="填写真实姓名">
+                
             </div>
+            <div class="form-group">
+                <label>用户身份</label>
+                <select   id= 'role-choice' name="role">
+                    <option value="admin">管理员</option>
+                    <option value="student">学生</option>
+                </select>
+              
+            </div>
+            <!-- 学生组选项 -->
+            <div class = "student-group">
+                <!-- jinja查重 -->
+                <label>学号</label>
+                <input type="text" name = "student_id" placeholder="填写学号">
+            </div>
+
+
+            <div class = "student-group">
+                <label>学院</label>
+                <input type="text" name = "college" placeholder="填写学院">
+            </div>
+
+            <div class = "student-group">
+                <label>性别</label>
+                <input type="radio" name="student_gender" value="男" checked>男
+                <input type="radio" name="student_gender" value="女">女
+            </div>
+
+
+            <!-- 管理员组选项 -->
+
+
+
+
+
             <div class="form-group">
                 <label>密码</label>
                 <input type="password" name="password" placeholder="设置密码" required>
             </div>
+
+
             <div class="form-group">
                 <label>确认密码</label>
                 <input type="password" name="password2" placeholder="再次输入密码" required>
@@ -39,5 +81,35 @@
     </div>
 </body>
 </html>
+<script>
+    var role_choice = document.getElementById("role-choice");
+    var student_group=document.getElementsByClassName("student-group")
+    
+
+
+    role_choice.onchange = function(){
+        if (role_choice.value == 'student'){
+            for(var i = 0;i<student_group.length;i++){
+             student_group[i].style.display ="block";
+            }
+            
+        }else{
+            for(var i = 0;i<student_group.length;i++){
+               student_group[i].style.display ="none";
+            }
+            
+        }
+    }
+
+
+
+
+
+
+
+
+
+
+</script>
 
  

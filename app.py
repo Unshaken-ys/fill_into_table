@@ -98,6 +98,31 @@ def build_student_filter(student_id, student_name, college):
     return where_sql, params
 
 
+# ====== Open with Live Server 入口 ======
+# Live Server 打开 templates/xxx.html 时实际访问的是 /templates/xxx.html，
+# 这里把模板文件名重定向到对应的 Flask 路由，由 Flask 渲染 Jinja2 模板。
+LIVE_SERVER_TEMPLATE_ROUTES = {
+    'welcome.html': '/',
+    'index.html': '/student/list',
+    'student_choose_class.html': '/student/choose_class',
+    'student_insert.html': '/student/insert',
+    'student_login.html': '/student/login',
+    'student_register.html': '/student/register',
+    'student_update.html': '/student/update',
+    'mission_list.html': '/student/mission_list',
+    'user_center.html': '/user/center',
+}
+
+
+@app.route('/templates/<path:filename>')
+def live_server_entry(filename):
+    target = LIVE_SERVER_TEMPLATE_ROUTES.get(filename)
+    if not target:
+        return "页面不存在", 404
+    qs = request.query_string.decode('utf-8')
+    return redirect(target + (('?' + qs) if qs else ''))
+
+
 # ====== 起始欢迎界面 ======
 @app.route('/')
 def index():
@@ -430,46 +455,86 @@ def choose_class_submit():
         student_name=request.form.get('q_student_name', '').strip(),
         college=request.form.get('q_college', '').strip(),
     ))
-# ====== 管理员登录 ======
+# ====== 用户登录 ======
 @app.route('/student/login', methods=['GET', 'POST'])
 def student_login():
     if request.method == 'POST':
         username = request.form.get('username', '').strip()
         password = request.form.get('password', '')
 
+        # 先按管理员账号校验
         row = db_query_one("SELECT password_hash FROM admin WHERE username = %s", (username,))
         if row and check_password_hash(row[0], password):
+            session.clear()
+            session['username'] = username
+            session['user_role'] = 'admin'
             session['admin'] = username
             return redirect('/')
 
-        return render_template('student_login.html', message='账号或密码错误')
+        # 再按学生账号（student_nick_name）校验
+        row = db_query_one("SELECT student_pwd FROM student WHERE student_nick_name = %s", (username,))
+        if row and row[0] and check_password_hash(row[0], password):
+            session.clear()
+            session['username'] = username
+            session['user_role'] = 'student'
+            session['student'] = username
+            return redirect('/')
 
-    return render_template('student_login.html')
+        return render_template('student_login.html', message='账号或密码错误', success=False)
+
+    message = request.args.get('message', '')
+    return render_template('student_login.html', message=message, success=bool(message))
 
 
-# ====== 管理员注册 ======
+# ====== 用户注册 ======
 @app.route('/student/register', methods=['GET', 'POST'])
 def student_register():
+    # 接受信息
     if request.method == 'POST':
         username = request.form.get('username', '').strip()
         real_name = request.form.get('real_name', '').strip()
+        role = request.form.get('role', '')
         password = request.form.get('password', '')
         password2 = request.form.get('password2', '')
+        student_id = request.form.get('student_id', '').strip()
+        college = request.form.get('college', '').strip()
+        student_gender = request.form.get('student_gender', '')
 
+        
+        # 检查用户信息是否合规
+        err_msg = None
         if not username or not password:
-            return render_template('student_register.html', message='账号和密码不能为空')
-        if password != password2:
-            return render_template('student_register.html', message='两次输入的密码不一致')
-        if db_query_one("SELECT 1 FROM admin WHERE username = %s", (username,)):
-            return render_template('student_register.html', message='账号已存在')
+            err_msg = '账号和密码不能为空'
+        elif password != password2:
+            err_msg = '两次输入的密码不一致'
+        elif role not in ('admin', 'student'):
+            err_msg = '请选择用户身份'
+        elif role == 'student' and not student_id:
+            err_msg = '学号不能为空'
+        elif db_query_one("SELECT 1 FROM admin WHERE username = %s", (username,)) or \
+                db_query_one("SELECT 1 FROM student WHERE student_nick_name = %s", (username,)):
+            err_msg = '账号已存在'
+        elif role == 'student' and db_query_one("SELECT 1 FROM student WHERE student_id = %s", (student_id,)):
+            err_msg = '学号已存在'
 
-        db_execute(
-            "INSERT INTO admin (username, real_name, password_hash) VALUES (%s, %s, %s)",
-            (username, real_name, generate_password_hash(password))
-        )
-        return render_template('student_login.html', message='注册成功，请登录')
+        if err_msg:
+            return render_template('student_register.html', message=err_msg)
+
+        pwd_hash = generate_password_hash(password)
+        if role == 'admin':
+            db_execute(
+                "INSERT INTO admin (username, real_name, password_hash) VALUES (%s, %s, %s)",
+                (username, real_name, pwd_hash)
+            )
+        else:
+            db_execute(
+                "INSERT INTO student (student_id, student_name, college, gender, student_pwd, student_nick_name) VALUES (%s, %s, %s, %s, %s, %s)",
+                (student_id, real_name, college, student_gender, pwd_hash, username)
+            )
+        return redirect(url_for('student_login', message='注册成功，请登录', user_role=role))
 
     return render_template('student_register.html')
+
 # ====== 导入信息（Excel 批量导入学生） ======
 # 首行为表头（学号、姓名、学院、性别），第二行起为数据；选课情况由系统维护
 
@@ -527,7 +592,7 @@ def student_import():
 # POST：前端把整份清单发过来，全量替换（先删后插），保持页面顺序。
 @app.route('/student/mission_list', methods=['GET', 'POST'])
 def mission_list():
-    username = session.get('admin')
+    username = session.get('username')
     if not username:
         return redirect('/student/login')
 
@@ -557,11 +622,65 @@ def mission_list():
     return render_template('mission_list.html', tasks=tasks)
 
 
+# ====== 用户中心 ======
+@app.route('/user/center')
+def user_center():
+    if not session.get('username'):
+        return redirect('/student/login')
+    message = request.args.get('message', '')
+    return render_template('user_center.html', message=message)
+
+
+# ====== 删除当前账户 ======
+@app.route('/user/del')
+def user_delete():
+    username = session.get('username')
+    role = session.get('user_role')
+    if not username:
+        return redirect('/student/login')
+
+    if request.args.get('ok') == '1':
+        if role == 'admin':
+            db_execute("DELETE FROM admin WHERE username = %s", (username,))
+        else:
+            db_execute("DELETE FROM student WHERE student_nick_name = %s", (username,))
+        session.clear()
+        return redirect('/')
+    else:
+        #弹出确认
+        return     '''
+        <script>
+            if(confirm('即将删除用户，确认继续吗？')){
+                location.href = "/user/del?ok=1";
+            }else{
+                location.href = "/user/center";
+            }
+        </script>
+        '''
+
 # ====== 退出登录 ======
+@app.route('/user/logout')
 @app.route('/student/logout')
 def student_logout():
-    session.pop('admin', None)
-    return redirect('/')
+    
+    if request.args.get('ok') == '1':
+       session.clear()
+       return redirect('/')
+    else:
+        #弹出确认
+        return     '''
+        <script>
+            if(confirm('即将退出登录，确认继续吗？')){
+                location.href = "/user/logout?ok=1";
+            }else{
+                location.href = "/user/center";
+            }
+        </script>
+        '''
+
+
+
+
 
 
 if __name__ == '__main__':

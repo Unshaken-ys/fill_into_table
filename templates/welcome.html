@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <title>欢迎 - 学生教务系统</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/welcome.css') }}">
+    <link rel="stylesheet" href="../static/css/base.css">
+    <link rel="stylesheet" href="../static/css/welcome.css">
 </head>
 <body>
     {% include '_nav.html' %}
@@ -12,10 +12,25 @@
         <h1>欢迎使用学生教务系统</h1>
         <p>学生信息管理 · 课程选课 · 数据导出</p>
         {% if session.get('admin') %}
-            <a class="enter" href="/student/list">进入学生列表</a>
+            <a class="admin-group" href="/student/list">进入学生列表</a>
+        {% elif session.get('student') %}
+            <a class="student-group" href="/student/choose_class">进入学生选课</a>
         {% else %}
-            <p>请先<a href="/student/login">登录</a>后查看学生列表</p>
+            <p>请先<a class="other-group" href="/student/login">登录</a>后查看学生列表</p>
         {% endif %}
     </div>
 </body>
 </html>
+
+<script>
+const role = {{ session.get("user_role") | tojson }};
+if (role === "admin") {
+    console.log("管理员");
+} else if (role === "student") {
+    console.log("学生");
+}else{
+    console.log('非正常用户');
+}
+</script>
+
+
